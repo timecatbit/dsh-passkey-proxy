@@ -77,7 +77,7 @@ export declare const zh: {
 };
 /** The `dsh-proxy` namespace key union. */
 export type LanProxyKey = keyof typeof zh;
-declare module '@deepseek-ai/dsh-client-ui-slots' {
+declare module '@deepseek-ai/dsh-client-ui-slots/client' {
     interface LocaleNamespaceMap {
         'dsh-proxy': LanProxyKey;
     }

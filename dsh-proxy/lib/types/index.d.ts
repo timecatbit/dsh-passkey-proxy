@@ -37,35 +37,7 @@ export interface Config {
     skipLaunchToken?: boolean;
 }
 /** Configuration schema; deployment-varying bounds stay tunable from cordis.yml. */
-export declare const Config: z<Schemastery.ObjectS<NoInfer<{
-    listenHost: z<string, string, "plain">;
-    listenPort: z<number, number, "defined">;
-    upstreamHost: z<string, string, "defined">;
-    upstreamPort: z<number, number, "defined">;
-    username: z<string, string, "defined">;
-    password: z<string, string, "defined">;
-    /**
-     * Auto-attach the DSH launch token to requests the upstream rejects with
-     * 401, so a first-time LAN browser completes the token→cookie exchange
-     * without being handed the token. The proxy never forwards an unauthenticated
-     * browser to this exchange. Deployments can still retain the separate check.
-     */
-    skipLaunchToken: z<boolean, boolean, "plain">;
-}>>, Schemastery.ObjectT<NoInfer<{
-    listenHost: z<string, string, "plain">;
-    listenPort: z<number, number, "defined">;
-    upstreamHost: z<string, string, "defined">;
-    upstreamPort: z<number, number, "defined">;
-    username: z<string, string, "defined">;
-    password: z<string, string, "defined">;
-    /**
-     * Auto-attach the DSH launch token to requests the upstream rejects with
-     * 401, so a first-time LAN browser completes the token→cookie exchange
-     * without being handed the token. The proxy never forwards an unauthenticated
-     * browser to this exchange. Deployments can still retain the separate check.
-     */
-    skipLaunchToken: z<boolean, boolean, "plain">;
-}>>, "plain">;
+export declare const Config: z<Partial<Config>, Config>;
 /**
  * Mount the proxy and the RPC channel as effects on this plugin's fiber:
  * unloading the plugin closes the listener, every upgraded socket, and the

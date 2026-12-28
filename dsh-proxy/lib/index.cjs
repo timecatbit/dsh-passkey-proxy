@@ -22935,12 +22935,14 @@ defineMethod("transform", [
   "preserve"
 ], ({ inner }, isInner) => inner.toString(isInner));
 
-// node_modules/.pnpm/@deepseek-ai+dsh-home-paths@0.1.7-rc.2_@deepseek-ai+cordis@4.0.4/node_modules/@deepseek-ai/dsh-home-paths/lib/index.js
+// node_modules/.pnpm/@deepseek-ai+dsh-home-paths@0.4.0-rc.1_@deepseek-ai+cordis@4.0.4/node_modules/@deepseek-ai/dsh-home-paths/lib/index.js
 var import_node_os = require("node:os");
 var import_node_path = require("node:path");
 var DSH_HOME_DIR_NAME = ".dsh";
 var DEFAULT_DSH_HOME_DISPLAY = `~/${DSH_HOME_DIR_NAME}`;
 var DSH_HOME_ENV = "DSH_HOME";
+var AGENTS_HOME_DIR_NAME = ".agents";
+var DEFAULT_AGENTS_HOME_DISPLAY = `~/${AGENTS_HOME_DIR_NAME}`;
 function defaultDshHome() {
   return (0, import_node_path.join)((0, import_node_os.homedir)(), DSH_HOME_DIR_NAME);
 }
@@ -22949,9 +22951,12 @@ function expandHomePath(path) {
   if (path.startsWith("~/") || path.startsWith("~\\")) return (0, import_node_path.join)((0, import_node_os.homedir)(), path.slice(2));
   return path;
 }
+function resolveRoot(configured, env, envName, fallback) {
+  const fromEnv = env[envName];
+  return (0, import_node_path.resolve)(expandHomePath(configured ?? (fromEnv !== void 0 && fromEnv.trim().length > 0 ? fromEnv : fallback())));
+}
 function resolveDshHome(configured, env = process.env) {
-  const fromEnv = env[DSH_HOME_ENV];
-  return (0, import_node_path.resolve)(expandHomePath(configured ?? (fromEnv !== void 0 && fromEnv.trim().length > 0 ? fromEnv : defaultDshHome())));
+  return resolveRoot(configured, env, DSH_HOME_ENV, defaultDshHome);
 }
 function dshHomePath(...segments) {
   return (0, import_node_path.join)(resolveDshHome(), ...segments);
@@ -23000,140 +23005,6 @@ var Authenticator = class {
     return checkBasicAuth(authorization, this.config.username, this.config.password);
   }
 };
-
-// src/polyfill.ts
-var RANDOM_UUID_POLYFILL = '<script>(function(){try{if(typeof crypto!=="undefined"&&crypto&&typeof crypto.randomUUID!=="function"){crypto.randomUUID=function(){var b=crypto.getRandomValues(new Uint8Array(16));b[6]=(b[6]&15)|64;b[8]=(b[8]&63)|128;var h="";for(var i=0;i<16;i++){h+=b[i].toString(16).padStart(2,"0")}return h.slice(0,8)+"-"+h.slice(8,12)+"-"+h.slice(12,16)+"-"+h.slice(16,20)+"-"+h.slice(20)}}}catch(e){}})();</script>';
-function injectPolyfill(html, polyfill = RANDOM_UUID_POLYFILL) {
-  const head = html.toLowerCase().indexOf("<head");
-  if (head !== -1) {
-    const end = html.indexOf(">", head);
-    if (end !== -1) return html.slice(0, end + 1) + polyfill + html.slice(end + 1);
-    return polyfill + html;
-  }
-  return polyfill + html;
-}
-
-// src/clientpatch.ts
-var LOOPBACK_TRUST_PATCHES = [
-  {
-    // dsh-client-connection: the one place `connection.isLoopback` is born;
-    // forcing true makes every consumer (settings mirror persistence,
-    // settings-general document store, deliverables open-file) treat the
-    // proxied origin as host-trusted. The needle tracks the dsh-client-connection
-    // bundle's current expression (0.1.2 added a leading `ownsHost` disjunct —
-    // `transport?.ownsHost === true || pageLocation === void 0 || isLoopbackHostname(...)`);
-    // a new DSH release may shift it again, degrading to remote behavior rather
-    // than erroring differently than direct LAN access.
-    needle: "isLoopback: transport?.ownsHost === true || pageLocation === void 0 || isLoopbackHostname(pageLocation.hostname),",
-    replacement: "isLoopback: true,",
-    purpose: "connection.isLoopback (settings mirror stays unavailable)"
-  },
-  {
-    // dsh-client-ui-settings: defense in depth — if the connection shape ever
-    // changes upstream, the settings describe mirror keeps its host mode. The
-    // needle tracks the current expression (`ctx.remote.$host.isLoopback`, the
-    // connection's persisted isLoopback consumed in the settings plugin).
-    needle: 'ctx.remote.$host.isLoopback ? "host" : "memory"',
-    replacement: '"host"',
-    purpose: "settings describe mirror persistence"
-  }
-];
-function isJavaScriptContentType(contentType) {
-  return contentType.toLowerCase().includes("javascript");
-}
-function patchClientScript(code) {
-  let out = code;
-  const matched = [];
-  for (const patch of LOOPBACK_TRUST_PATCHES) {
-    if (!out.includes(patch.needle)) continue;
-    matched.push(patch.purpose);
-    out = out.split(patch.needle).join(patch.replacement);
-  }
-  return { code: out, matched };
-}
-
-// src/compression.ts
-var import_node_zlib = __toESM(require("node:zlib"), 1);
-function parseEncoding(ce) {
-  if (!ce) return "identity";
-  const first = String(ce).split(",")[0].trim().toLowerCase();
-  return first || "identity";
-}
-function decompress(buf, encoding) {
-  if (!encoding || encoding === "identity") return buf;
-  try {
-    switch (encoding) {
-      case "gzip":
-        return import_node_zlib.default.gunzipSync(buf);
-      case "deflate":
-        try {
-          return import_node_zlib.default.inflateSync(buf);
-        } catch {
-          return import_node_zlib.default.inflateRawSync(buf);
-        }
-      case "br":
-        return import_node_zlib.default.brotliDecompressSync(buf);
-      default:
-        return null;
-    }
-  } catch {
-    return null;
-  }
-}
-function recompress(buf, encoding) {
-  if (!encoding || encoding === "identity") return buf;
-  try {
-    switch (encoding) {
-      case "gzip":
-        return import_node_zlib.default.gzipSync(buf);
-      case "deflate":
-        return import_node_zlib.default.deflateSync(buf);
-      case "br":
-        return import_node_zlib.default.brotliCompressSync(buf);
-      default:
-        return null;
-    }
-  } catch {
-    return null;
-  }
-}
-function attachBodyTransform(res, proxyRes, transform) {
-  const encoding = parseEncoding(proxyRes.headers["content-encoding"]);
-  delete proxyRes.headers["content-length"];
-  res.removeHeader("content-length");
-  const chunks = [];
-  const origWrite = res.write.bind(res);
-  const origEnd = res.end.bind(res);
-  res.write = (chunk, ...rest) => {
-    if (chunk !== void 0 && chunk !== null) {
-      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-    }
-    return true;
-  };
-  res.end = (chunk, ...rest) => {
-    if (chunk !== void 0 && chunk !== null) {
-      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-    }
-    res.write = origWrite;
-    res.end = origEnd;
-    const raw = Buffer.concat(chunks);
-    let out = raw;
-    const plain = decompress(raw, encoding);
-    if (plain !== null) {
-      const rewritten = transform(plain);
-      if (rewritten !== null) {
-        const compressed = recompress(rewritten, encoding);
-        if (compressed !== null) {
-          out = compressed;
-        } else {
-          out = rewritten;
-          delete proxyRes.headers["content-encoding"];
-        }
-      }
-    }
-    origEnd(out, ...rest);
-  };
-}
 
 // src/tokenretry.ts
 var import_node_http = __toESM(require("node:http"), 1);
@@ -28138,28 +28009,12 @@ function startLanProxy(options) {
     readLaunchToken: options.readLaunchToken,
     log
   });
-  proxy.on("proxyRes", (proxyRes, _req, res) => {
-    const session = sessionCookies.get(_req);
+  proxy.on("proxyRes", (proxyRes, req) => {
+    const session = sessionCookies.get(req);
     if (session && proxyRes.statusCode && proxyRes.statusCode < 400) {
       proxyRes.headers["set-cookie"] = [...proxyRes.headers["set-cookie"] ?? [], session];
       proxyRes.headers["cache-control"] = "no-store";
     }
-    const contentType = String(proxyRes.headers["content-type"] ?? "");
-    const isHtml = contentType.includes("text/html");
-    const isJs = isJavaScriptContentType(contentType);
-    if (!isHtml && !isJs) return;
-    attachBodyTransform(res, proxyRes, (plain) => {
-      const text = plain.toString("utf8");
-      if (isHtml) {
-        return Buffer.from(injectPolyfill(text, RANDOM_UUID_POLYFILL));
-      }
-      const { code, matched } = patchClientScript(text);
-      if (matched.length > 0) {
-        log("info", `loopback-trust patch applied: ${matched.join(", ")}`);
-        return Buffer.from(code);
-      }
-      return null;
-    });
   });
   const alignOrigin = (req) => {
     if (req.headers.origin) req.headers.origin = targetOrigin;
@@ -28623,15 +28478,18 @@ function readLaunchToken(ctx) {
     if (typeof authenticatedUrl === "function") return tokenOf(authenticatedUrl.call(connection, base));
   } catch {
   }
+  const entries = [];
   try {
-    const entries = [];
     const emitter = ctx;
     emitter.emit(ctx.webServer, "webserver/entry-url", base, entries);
-    for (const entry of entries) {
+  } catch {
+  }
+  for (const entry of entries) {
+    try {
       const token2 = tokenOf(entry.url);
       if (token2 !== void 0) return token2;
+    } catch {
     }
-  } catch {
   }
   return void 0;
 }

@@ -1,4 +1,4 @@
-import type { PropsLocale, PropsRuntime, InjectFace } from '@deepseek-ai/dsh-client-ui-slots';
+import type { PropsLocale, PropsRuntime, InjectFace } from '@deepseek-ai/dsh-client-ui-slots/client';
 import type { ClientConnectionRpc } from '@deepseek-ai/dsh-client-connection/client';
 /** Injected business face: the generic Connection RPC caller. */
 export interface SettingsSectionInjected {
